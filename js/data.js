@@ -16,11 +16,21 @@ const ANTICLOCKWISE = new Set(['yas_marina', 'interlagos', 'americas', 'marina_b
 // Rijrichting onzeker: achtvorm of nieuw circuit.
 export const DIRECTION_UNSURE = new Set(['suzuka', 'madring']);
 
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+/** Haalt JSON op. Bij een tijdelijke storing (429 of 5xx) nog twee keer proberen. */
 const getJson = async (url) => {
-  const r = await fetch(url);
-  const j = await r.json().catch(() => null);
-  if (!r.ok || !j) throw new Error((j && j.reason) || `Fout ${r.status} bij ophalen`);
-  return j;
+  let lastErr;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt) await wait(900 * attempt);
+    try {
+      const r = await fetch(url);
+      const j = await r.json().catch(() => null);
+      if (r.ok && j) return j;
+      lastErr = new Error((j && j.reason) || `storing bij de bron (${r.status})`);
+      if (r.status < 500 && r.status !== 429) break;
+    } catch (e) { lastErr = e; }
+  }
+  throw lastErr;
 };
 
 export async function fetchSeason(year) {

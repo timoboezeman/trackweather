@@ -5,8 +5,8 @@ const TRACK_HALF_WIDTH = 9; // meter, iets breder dan echt voor de zichtbaarheid
 const EMPTY = { type: 'FeatureCollection', features: [] };
 
 export const LENS_COLORS = {
-  head: '#ff4d6d', tail: '#2ee6a6', cross: '#ffc145',
-  glare: '#ffb020', lit: '#e9dcae', night: '#2b3345',
+  head: '#ff5a1f', tail: '#4fd6a2', cross: '#f0c541',
+  glare: '#ffb000', lit: '#e8e2d0', night: '#3a3f4a',
 };
 const RAIN_RAMP = [[0, '#5b667a'], [0.2, '#7cc4ff'], [1, '#3b8dff'], [4, '#2a55f0'], [8, '#8a3df0']];
 export const TEMP_RAMP = [[10, '#4aa8ff'], [23, '#39d0c8'], [35, '#4fe08a'], [46, '#ffb020'], [55, '#ff5a4d']];
@@ -32,12 +32,14 @@ export class Scene {
     this.flying = false;
     this.wind = { speed: 0, dir: 0, gust: 0 };
     this.rainRate = 0;
-    this.lens = 'wind';
+    this.lens = 'geen';
     this.particles = [];
     this.raceMarkers = [];
     this.radarFrames = [];
     this.radarShown = -1;
     this.satellite = true;
+    this.view = 'orbit';
+    this.fitPad = 0;
   }
 
   async init() {
@@ -46,7 +48,7 @@ export class Scene {
       style: 'https://tiles.openfreemap.org/styles/dark',
       center: [20, 25], zoom: 1.5, pitch: 0, maxPitch: 78,
       attributionControl: { compact: true },
-      cooperativeGestures: window.innerWidth <= 900,
+      cooperativeGestures: window.innerWidth < 1000,
     }));
     await new Promise((res) => (map.isStyleLoaded() ? res() : map.once('style.load', res)));
     const collapse = () => {
@@ -77,7 +79,7 @@ export class Scene {
     map.addLayer({
       id: 'buildings3d', type: 'fill-extrusion', source: 'openmaptiles', 'source-layer': 'building', minzoom: 12.5,
       paint: {
-        'fill-extrusion-color': '#394355',
+        'fill-extrusion-color': '#3b3d42',
         'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 8],
         'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
         'fill-extrusion-opacity': 0.8,
@@ -89,9 +91,9 @@ export class Scene {
       id: 'rainfield', type: 'fill-extrusion', source: 'rainfield',
       paint: { 'fill-extrusion-color': ['get', 'c'], 'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-opacity': 0.42 },
     });
-    map.addLayer({ id: 'sunray', type: 'line', source: 'sunray', paint: { 'line-color': '#ffc860', 'line-width': 2, 'line-dasharray': [1, 2], 'line-opacity': 0.8 } });
-    map.addLayer({ id: 'track-glow', type: 'line', source: 'track', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#35e0ff', 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 5, 15, 22], 'line-blur': 12, 'line-opacity': 0.55 } });
-    map.addLayer({ id: 'track-core', type: 'line', source: 'track', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#f4fbff', 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 1.2, 15, 4] } });
+    map.addLayer({ id: 'sunray', type: 'line', source: 'sunray', paint: { 'line-color': '#fff6d8', 'line-width': 1.5, 'line-dasharray': [2, 2], 'line-opacity': 0.9 } });
+    map.addLayer({ id: 'track-glow', type: 'line', source: 'track', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#0b0b0c', 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 3.5, 15, 9], 'line-opacity': 0.85 } });
+    map.addLayer({ id: 'track-core', type: 'line', source: 'track', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#f2f0eb', 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 1.2, 15, 4] } });
     map.addLayer({
       id: 'walls', type: 'fill-extrusion', source: 'walls', minzoom: 10,
       paint: { 'fill-extrusion-color': ['get', 'c'], 'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-opacity': 0.88 },
@@ -177,18 +179,39 @@ export class Scene {
     }
   }
 
-  fly(view, race) {
+  /** Camerastand per hoofdstuk. fitPad = pixels die boven en onder buiten beeld vallen (mobiel, compact). */
+  fly(view, race, opts = {}) {
     const map = this.map;
-    this.flying = true;
-    map.once('moveend', () => { this.flying = false; });
+    this.view = view;
+    const go = (o) => {
+      if (opts.jump) { this.flying = false; return map.jumpTo(o); }
+      this.flying = true;
+      map.once('moveend', () => { this.flying = false; });
+      return map.flyTo(o);
+    };
     const c = this.focus || [race.lon, race.lat];
-    if (view === 'wereld') return map.flyTo({ center: c, zoom: 1.6, pitch: 0, bearing: 0, duration: 3200 });
-    if (view === 'regio') return map.flyTo({ center: c, zoom: 8.7, pitch: 52, bearing: map.getBearing(), duration: 3200 });
-    if (this.track) {
-      const cam = map.cameraForBounds(this.track.bbox, { padding: 30 });
-      return map.flyTo({ center: this.track.center, zoom: Math.min((cam?.zoom ?? 14) - 0.05, 15.6), pitch: 62, bearing: -25, duration: 5200, essential: true });
+    const tr = this.track, dur = opts.duration ?? 2200, pad = this.fitPad || 0;
+    const cam = tr && map.cameraForBounds(tr.bbox, { padding: { top: pad + 26, bottom: pad + 40, left: 26, right: 26 } });
+    const fit = tr ? Math.min(cam?.zoom ?? 14, 15.8) : 13.4;
+    if (view === 'wereld') return go({ center: c, zoom: 1.6, pitch: 0, bearing: 0, duration: 3000 });
+    if (view === 'regen') return go({ center: c, zoom: Math.min(fit - 2.4, 10.9), pitch: 58, bearing: map.getBearing(), duration: dur });
+    if (view === 'banden') return go({ center: c, zoom: fit, pitch: 0, bearing: 0, duration: dur });
+    if (view === 'zon') return go({ center: c, zoom: fit - 0.25, pitch: 70, bearing: opts.sunAz ?? map.getBearing(), duration: dur });
+    if (view === 'wind' && tr?.straights[0]) {
+      const s = tr.straights[0];
+      return go({ center: s.mid, zoom: fit + 0.8, pitch: 74, bearing: s.heading, duration: dur });
     }
-    return map.flyTo({ center: c, zoom: 13.4, pitch: 60, bearing: -25, duration: 5200 });
+    return go({ center: c, zoom: fit - 0.15 + (opts.dz || 0), pitch: 62, bearing: opts.keepBearing ? map.getBearing() : -25, duration: opts.duration ?? 2800, essential: true });
+  }
+
+  /** Klaar zodra de kaart alles getekend heeft, of na de wachttijd. */
+  whenIdle(timeout = 7000) {
+    return new Promise((res) => {
+      let done = false;
+      const finish = () => { if (!done) { done = true; res(); } };
+      this.map.once('idle', finish);
+      setTimeout(finish, timeout);
+    });
   }
 
   setSatellite(on) {
@@ -218,8 +241,9 @@ export class Scene {
         map.setLight({ anchor: 'map', position: [1.4, az, clamp(90 - alt, 5, 88)], color: alt < 8 && alt > -2 ? '#ffd2a0' : '#ffffff', intensity: 0.25 + 0.35 * day });
       } catch { /* niet elke versie kent sky */ }
       map.setPaintProperty('shade', 'hillshade-illumination-direction', Math.round(az));
-      map.setPaintProperty('sat', 'raster-brightness-max', 0.32 + 0.68 * day * (1 - cloud * 0.25));
-      map.setPaintProperty('sat', 'raster-saturation', -0.15 - 0.45 * cloud - 0.3 * (1 - day));
+      map.setPaintProperty('sat', 'raster-brightness-max', 0.3 + 0.52 * day * (1 - cloud * 0.25));
+      map.setPaintProperty('sat', 'raster-saturation', -0.4 - 0.35 * cloud - 0.2 * (1 - day));
+      map.setPaintProperty('sat', 'raster-contrast', 0.12);
       const el = this.sunMarker.getElement();
       if (this.track && alt > -4) {
         const p = dest(this.track.center, az, this.track.radius * 1.55);
@@ -233,10 +257,13 @@ export class Scene {
       }
     }
 
-    // Wanden op de baan
-    if (this.track) {
+    // Wanden op de baan (alleen in een hoofdstuk dat de kleuren uitlegt)
+    if (this.track && s.lens === 'geen') {
+      // neutraal: een wit lint, zonder betekenis in kleur of hoogte
+      map.getSource('walls').setData({ type: 'FeatureCollection', features: this.quads.map((q) => ({ type: 'Feature', geometry: { type: 'Polygon', coordinates: q }, properties: { h: 7, c: '#f2f0eb' } })) });
+    } else if (this.track) {
       const feats = this.track.segs.map((seg, i) => {
-        let h = 5, c = '#5b667a';
+        let h = 5, c = '#8c8a85';
         if (s.lens === 'wind' && this.wind.speed < 0.5) {
           // geen winddata of windstil: neutrale baan
         } else if (s.lens === 'wind') {
@@ -310,7 +337,7 @@ export class Scene {
     this._last = ts;
     const map = this.map, zoom = map.getZoom();
 
-    if (this.orbit && !this.flying && zoom > 10 && ts > this.pauseUntil && !document.hidden) {
+    if (this.orbit && this.view === 'orbit' && !this.flying && zoom > 10 && ts > this.pauseUntil && !document.hidden) {
       map.setBearing(map.getBearing() + 1.6 * dt);
     }
 
@@ -330,7 +357,7 @@ export class Scene {
 
     if (ws > 0.5) {
       const speed = 18 + ws * 6.5;
-      ctx.lineWidth = this.lens === 'wind' ? 1.6 : 1.1;
+      ctx.lineWidth = this.lens === 'wind' ? 1.5 : 1;
       ctx.strokeStyle = this.lens === 'wind' ? 'rgba(225,245,255,0.8)' : 'rgba(225,245,255,0.32)';
       ctx.beginPath();
       for (const p of this.particles) {

@@ -2,116 +2,132 @@
 <html lang="nl">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Trackweather: het weer op de baan, per sessie</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Trackweather</title>
   <meta name="description" content="Onofficiële fan-app: wat het weer doet met elke sessie van het raceweekend, in 3D.">
-  <meta name="theme-color" content="#070a12">
+  <meta name="theme-color" content="#0b0b0c">
+  <meta name="apple-mobile-web-app-title" content="Trackweather">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Saira:wght@400;500;600&family=Saira+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css">
   <link rel="stylesheet" href="css/style.css">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23070a12'/%3E%3Cpath d='M8 20c0-7 4-11 9-11s7 3 7 6-2 5-5 5h-4c-2 0-3 1-3 3' fill='none' stroke='%2335e0ff' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
 </head>
 <body>
-  <div id="stage">
-    <div id="map"></div>
-    <canvas id="fx"></canvas>
-    <div id="loading"><div class="spinner"></div><span id="loading-text">Wereldbol laden</span></div>
-  </div>
-
-  <header id="top">
-    <div class="brand">
-      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 21c0-8 4-13 10-13 5 0 8 3 8 7s-3 6-6 6h-4c-2 0-3 1-3 3" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="12" cy="26" r="2.2" fill="currentColor"/></svg>
-      <span>TRACK<b>WEATHER</b></span>
-    </div>
-    <button id="race-btn" class="pill" aria-haspopup="dialog">
-      <span class="pill-kicker" id="race-kicker">Ronde</span>
-      <span class="pill-title" id="race-title">Kalender laden</span>
-      <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-    </button>
-    <div class="countdown" id="countdown" aria-live="off"></div>
-    <button id="about-btn" class="icon-btn" title="Bronnen en uitleg" aria-label="Bronnen en uitleg">i</button>
+  <header id="bar">
+    <a class="brand" href="#top" aria-label="Trackweather">
+      <svg viewBox="96 96 368 300" aria-hidden="true"><path d="M128 186a58 58 0 0 1 58-58h188a58 58 0 0 1 58 58v36a58 58 0 0 1-58 58h-44a40 40 0 0 0-40 40v6a58 58 0 0 1-58 58h-46a58 58 0 0 1-58-58z" fill="none" stroke="currentColor" stroke-width="46"/><path d="M186 128h188" stroke="var(--accent)" stroke-width="46"/></svg>
+      <span>Trackweather</span>
+    </a>
+    <nav>
+      <button id="race-btn" aria-haspopup="dialog"><span id="race-btn-label">Kalender</span><span aria-hidden="true">↓</span></button>
+      <button id="about-btn">Over</button>
+    </nav>
   </header>
 
-  <main id="panels">
-    <aside id="left" class="col">
-      <section class="card">
-        <div class="card-head"><h2>Sessies</h2><span class="chip" id="confidence"></span></div>
-        <div class="chips" id="session-chips" role="tablist"></div>
-        <div id="session-when" class="when"></div>
-        <div class="tiles" id="tiles"></div>
-        <p class="note" id="wx-note" hidden></p>
-      </section>
+  <div id="stage">
+    <div id="scene"><div id="map"></div><canvas id="fx"></canvas></div>
+    <div id="stage-foot">
+      <div id="legend"></div>
+      <button id="expand-btn" aria-pressed="false">Vergroot 3D</button>
+    </div>
+    <div id="loading" role="status" aria-live="polite">
+      <svg viewBox="96 96 368 300" aria-hidden="true"><path d="M128 186a58 58 0 0 1 58-58h188a58 58 0 0 1 58 58v36a58 58 0 0 1-58 58h-44a40 40 0 0 0-40 40v6a58 58 0 0 1-58 58h-46a58 58 0 0 1-58-58z" fill="none" stroke="currentColor" stroke-width="30" pathLength="100" class="trace"/></svg>
+      <span id="loading-text" class="mono">Kaart laden</span>
+      <div class="progress"><i id="loading-bar"></i></div>
+      <dl id="loading-facts"></dl>
+    </div>
+  </div>
 
-      <section class="card" id="impact-card">
-        <div class="card-head"><h2>Wat betekent dit weer?</h2></div>
-        <ul class="impacts" id="impacts"></ul>
-        <p class="fine">Vuistregels op basis van de weersverwachting. Geen teamdata, geen officiële timing.</p>
-      </section>
+  <main id="content">
+    <section id="top" class="hero" data-chapter="hero" data-view="orbit">
+      <div class="kicker"><span id="kicker">Kalender laden</span><span id="countdown" class="mono"></span></div>
+      <h1 id="h1">&nbsp;</h1>
+      <div class="tabs" id="session-tabs" role="tablist"></div>
+      <p class="when" id="when"></p>
+      <p class="verdict" id="verdict"></p>
+      <p class="note" id="wx-note" hidden></p>
+    </section>
 
-      <section class="card" id="chaos-card">
-        <div class="card-head"><h2>Chaosmeter</h2><span class="chip" id="chaos-label"></span></div>
-        <div class="meter"><div class="meter-fill" id="chaos-fill"></div><div class="meter-knob" id="chaos-knob"></div></div>
+    <section data-chapter="overzicht" data-view="orbit" id="ch-overzicht">
+      <header class="ch"><span class="idx mono">01</span><h2>De sessie in het kort</h2><span class="at" id="confidence"></span></header>
+      <div class="figs" id="figs"></div>
+      <ul class="impacts" id="impacts"></ul>
+      <div class="chaos">
+        <div class="chaos-head"><span class="label">Chaosmeter</span><span class="chaos-val"><b id="chaos-num" class="mono">0</b><span class="mono">/100</span> <span id="chaos-label"></span></span></div>
+        <div class="rule"><i id="chaos-mark"></i></div>
         <p class="fine" id="chaos-text"></p>
-      </section>
+      </div>
+      <p class="fine">Vuistregels op basis van de weersverwachting. Geen teamdata, geen officiële timing.</p>
+    </section>
 
-      <section class="card" id="qvr-card" hidden>
-        <div class="card-head"><h2>Kwalificatie tegenover race</h2></div>
-        <div class="qvr" id="qvr"></div>
-        <p class="fine">Na de kwalificatie mag de afstelling nauwelijks meer veranderen. Hoe groter het verschil, hoe groter de gok.</p>
-      </section>
+    <section data-chapter="wind" data-lens="wind" data-view="wind">
+      <header class="ch"><span class="idx mono">02</span><h2>Wind</h2><span class="at mono" data-at></span></header>
+      <div id="wind-body"></div>
+    </section>
 
-      <footer class="legal">
-        This website is unofficial and is not associated in any way with the Formula 1 companies. F1, FORMULA ONE, FORMULA 1, FIA FORMULA ONE WORLD CHAMPIONSHIP, GRAND PRIX and related marks are trade marks of Formula One Licensing B.V.
-      </footer>
-    </aside>
+    <section data-chapter="regen" data-lens="regen" data-view="regen">
+      <header class="ch"><span class="idx mono">03</span><h2>Regen</h2><span class="at mono" data-at></span></header>
+      <div id="regen-body"></div>
+    </section>
 
-    <aside id="right" class="col">
-      <section class="card">
-        <div class="card-head"><h2>Lens op de baan</h2></div>
-        <div class="lens-tabs" id="lens-tabs" role="tablist">
-          <button data-lens="wind" class="on">Wind</button>
-          <button data-lens="regen">Regen</button>
-          <button data-lens="zon">Zon</button>
-          <button data-lens="banden">Banden</button>
-        </div>
-        <div id="lens-body"></div>
-        <div class="legend" id="legend"></div>
-      </section>
+    <section data-chapter="zon" data-lens="zon" data-view="zon">
+      <header class="ch"><span class="idx mono">04</span><h2>Zon</h2><span class="at mono" data-at></span></header>
+      <div id="zon-body"></div>
+    </section>
 
-      <section class="card">
-        <div class="card-head"><h2>Beeld</h2></div>
-        <div class="seg" id="view-seg">
-          <button data-view="circuit" class="on">Circuit</button>
-          <button data-view="regio">Regio</button>
-          <button data-view="wereld">Wereld</button>
-        </div>
-        <div class="toggles">
-          <label><input type="checkbox" id="tg-orbit" checked><span>Draaien</span></label>
-          <label><input type="checkbox" id="tg-sat" checked><span>Satelliet</span></label>
-          <label><input type="checkbox" id="tg-radar"><span>Radar</span></label>
-        </div>
-        <p class="fine" id="radar-note" hidden></p>
-      </section>
-    </aside>
+    <section data-chapter="banden" data-lens="banden" data-view="banden">
+      <header class="ch"><span class="idx mono">05</span><h2>Baan en banden</h2><span class="at mono" data-at></span></header>
+      <div id="banden-body"></div>
+    </section>
+
+    <section data-chapter="qvr" data-view="orbit" id="qvr-section" hidden>
+      <header class="ch"><span class="idx mono">06</span><h2>Kwalificatie tegenover race</h2></header>
+      <div id="qvr"></div>
+      <p class="fine">Na de kwalificatie mag de afstelling nauwelijks meer veranderen. Hoe groter het verschil, hoe groter de gok.</p>
+    </section>
+
+    <section data-chapter="kaart" data-view="orbit">
+      <header class="ch"><span class="idx mono">07</span><h2>Kaart</h2></header>
+      <div class="btnrow" id="view-seg">
+        <button data-view="orbit" class="on">Circuit</button>
+        <button data-view="regen">Regio</button>
+        <button data-view="wereld">Wereld</button>
+      </div>
+      <div class="btnrow checks">
+        <label><input type="checkbox" id="tg-orbit" checked><span>Draaien</span></label>
+        <label><input type="checkbox" id="tg-sat" checked><span>Satelliet</span></label>
+        <label><input type="checkbox" id="tg-radar"><span>Radar</span></label>
+      </div>
+      <p class="fine" id="radar-note" hidden></p>
+      <p class="fine">Op een telefoon beweeg je de kaart met twee vingers. Met "Vergroot 3D" krijg je de kaart schermvullend.</p>
+    </section>
+
+    <footer class="legal">
+      <p>This website is unofficial and is not associated in any way with the Formula 1 companies. F1, FORMULA ONE, FORMULA 1, FIA FORMULA ONE WORLD CHAMPIONSHIP, GRAND PRIX and related marks are trade marks of Formula One Licensing B.V.</p>
+      <p>Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a>. Alle bronnen staan onder <button class="link" data-open="about">Over</button>.</p>
+    </footer>
   </main>
 
-  <section id="timeline" aria-label="Tijdmachine">
-    <div class="tl-top">
-      <button id="play" class="round-btn" aria-label="Afspelen"><svg viewBox="0 0 16 16"><path id="play-icon" d="M4 2.5v11l9-5.5z" fill="currentColor"/></svg></button>
-      <div class="tl-clock">
-        <div class="tl-time" id="tl-time">--:--</div>
-        <div class="tl-sub" id="tl-sub"></div>
-      </div>
-      <div class="readout" id="readout"></div>
-      <button id="now-btn" class="ghost-btn">Nu</button>
+  <section id="timebar" aria-label="Tijdmachine">
+    <div class="tb-row">
+      <button id="play" aria-label="Afspelen"><svg viewBox="0 0 16 16"><path id="play-icon" d="M4 2.5v11l9-5.5z" fill="currentColor"/></svg></button>
+      <div class="tb-clock"><span class="mono" id="tl-time">--:--</span><span id="tl-sub"></span></div>
+      <div class="tb-read mono" id="tl-read"></div>
+      <button id="now-btn">Nu</button>
     </div>
     <div class="tl-track" id="tl-track">
       <div class="tl-sessions" id="tl-sessions"></div>
-      <svg class="tl-temp" id="tl-temp" preserveAspectRatio="none" viewBox="0 0 1000 100"></svg>
       <div class="tl-rain" id="tl-rain"></div>
-      <div class="tl-ticks" id="tl-ticks"></div>
+      <svg class="tl-temp" id="tl-temp" preserveAspectRatio="none" viewBox="0 0 1000 100"></svg>
+      <div class="tl-ticks mono" id="tl-ticks"></div>
       <div class="tl-now" id="tl-now" hidden></div>
       <div class="tl-cursor" id="tl-cursor"></div>
       <input type="range" id="scrub" min="0" max="1000" value="0" step="1" aria-label="Tijdstip">
@@ -119,25 +135,26 @@
   </section>
 
   <dialog id="season-dlg">
-    <div class="dlg-head"><h2 id="season-title">Kalender</h2><button class="icon-btn" data-close aria-label="Sluiten">×</button></div>
+    <div class="dlg-head"><h2 id="season-title">Kalender</h2><button data-close>Sluit</button></div>
     <ol class="season" id="season-list"></ol>
   </dialog>
 
   <dialog id="about-dlg">
-    <div class="dlg-head"><h2>Over Trackweather</h2><button class="icon-btn" data-close aria-label="Sluiten">×</button></div>
+    <div class="dlg-head"><h2>Over Trackweather</h2><button data-close>Sluit</button></div>
     <div class="about">
-      <p><b>Onofficiële fan-app, niet-commercieel.</b> Trackweather laat zien wat het weer doet met elke sessie van een raceweekend. Er zit geen officiële timing of andere data van de Formula 1 companies in.</p>
-      <h3>Hoe lees je dit?</h3>
+      <p>Onofficiële, niet-commerciële fan-app. Trackweather laat zien wat het weer doet met elke sessie van een raceweekend. Er zit geen officiële timing of andere data van de Formula 1 companies in.</p>
+      <h3>Zo lees je het</h3>
       <ul>
-        <li><b>Tijdmachine:</b> schuif onderin door de tijd. Zon, wind, regen en de wanden op de baan bewegen mee.</li>
-        <li><b>Wanden op de baan:</b> hoe hoger de wand, hoe sterker het effect op dat stuk baan.</li>
-        <li><b>Blauwe kolommen in het landschap:</b> verwachte neerslag per gebied van 12 km (model, geen radar).</li>
-        <li><b>Baantemperatuur, bandenadvies, luchtdichtheid en chaosmeter</b> zijn eigen schattingen met vuistregels. Zie ze als indicatie.</li>
-        <li><b>Rijrichting</b> per circuit komt uit eigen kennis en is niet voor elke baan geverifieerd. Mee- en tegenwind hangen daarvan af.</li>
+        <li><b>Tijdmachine.</b> Schuif onderin door de tijd. Zon, wind, regen en de wanden op de baan bewegen mee.</li>
+        <li><b>Scrollen.</b> Elk hoofdstuk zet de 3D-kaart in een andere stand: langs het rechte stuk voor wind, van bovenaf voor de baantemperatuur.</li>
+        <li><b>Wanden op de baan.</b> Hoe hoger de wand, hoe sterker het effect op dat stuk baan.</li>
+        <li><b>Blauwe kolommen.</b> Verwachte neerslag per gebied van 12 km. Dit is een model, geen radar.</li>
+        <li><b>Schattingen.</b> Baantemperatuur, bandenadvies, luchtdichtheid en chaosmeter zijn eigen vuistregels.</li>
+        <li><b>Rijrichting.</b> Komt uit eigen kennis en is niet voor elke baan geverifieerd. Mee- en tegenwind hangen daarvan af.</li>
       </ul>
       <h3>Bronnen</h3>
       <ul>
-        <li>Weer: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a> (CC BY 4.0)</li>
+        <li>Weer: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0)</li>
         <li>Radar: <a href="https://www.rainviewer.com/" target="_blank" rel="noopener">RainViewer</a></li>
         <li>Kalender: <a href="https://github.com/jolpica/jolpica-f1" target="_blank" rel="noopener">Jolpica</a></li>
         <li>Circuitlijnen: <a href="https://github.com/bacinger/f1-circuits" target="_blank" rel="noopener">bacinger/f1-circuits</a> (MIT)</li>
