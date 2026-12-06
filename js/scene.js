@@ -1,5 +1,5 @@
 // De 3D-scene: wereldbol, circuit met hoogte, lenzen op de baan, regenveld, zon, wind- en regendeeltjes.
-import { dest, dist, windComponents, angDiff, clamp, ramp, mix } from './physics.js';
+import { dest, dist, windComponents, angDiff, clamp, ramp, mix } from './physics.js?v=34';
 
 const TRACK_HALF_WIDTH = 9; // meter, iets breder dan echt voor de zichtbaarheid
 const EMPTY = { type: 'FeatureCollection', features: [] };
@@ -49,8 +49,13 @@ export class Scene {
       center: [20, 25], zoom: 1.5, pitch: 0, maxPitch: 78,
       attributionControl: { compact: true },
       cooperativeGestures: window.innerWidth < 1000,
+      pixelRatio: Math.min(window.devicePixelRatio || 1, 2), // telefoons met 3x scherm worden anders te zwaar
     }));
-    await new Promise((res) => (map.isStyleLoaded() ? res() : map.once('style.load', res)));
+    await new Promise((res, rej) => {
+      if (map.isStyleLoaded()) return res();
+      map.once('style.load', res);
+      setTimeout(() => rej(new Error('de kaart laadt niet. Vernieuw de pagina.')), 20000);
+    });
     const collapse = () => {
       const attrib = this.mapEl.querySelector('.maplibregl-ctrl-attrib');
       if (attrib) { attrib.classList.remove('maplibregl-compact-show'); attrib.removeAttribute('open'); }

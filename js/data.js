@@ -1,5 +1,5 @@
 // Ophalen van kalender, circuits, weer en radar. Alleen open bronnen, geen officiële timingdata.
-import { buildTrack, pointAt, dist, dest } from './physics.js';
+import { buildTrack, pointAt, dist, dest } from './physics.js?v=34';
 
 const SESSION_DEFS = [
   ['FirstPractice', 'Vrije training 1', 'VT1', 60],

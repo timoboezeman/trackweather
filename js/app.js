@@ -1,6 +1,6 @@
-import * as P from './physics.js';
-import { fetchSeason, loadTrack, fetchWeather, sample, fetchRadar } from './data.js';
-import { Scene, LENS_COLORS } from './scene.js';
+import * as P from './physics.js?v=34';
+import { fetchSeason, loadTrack, fetchWeather, sample, fetchRadar } from './data.js?v=34';
+import { Scene, LENS_COLORS } from './scene.js?v=34';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -694,4 +694,8 @@ async function main() {
   }
 }
 window.__tw = { state, scene };
+// Onverwachte fout: laat hem zien op het laadscherm in plaats van stil te blijven hangen.
+const showError = (m) => { if (!$('#loading').classList.contains('hide')) $('#loading-text').textContent = `Er ging iets mis: ${m}`; };
+window.addEventListener('error', (e) => showError(e.message));
+window.addEventListener('unhandledrejection', (e) => showError(e.reason?.message || e.reason));
 main();
