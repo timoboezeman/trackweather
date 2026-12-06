@@ -49,8 +49,14 @@ export class Scene {
       cooperativeGestures: window.innerWidth <= 900,
     }));
     await new Promise((res) => (map.isStyleLoaded() ? res() : map.once('style.load', res)));
-    const attrib = this.mapEl.querySelector('.maplibregl-ctrl-attrib');
-    if (attrib) { attrib.classList.remove('maplibregl-compact-show'); attrib.removeAttribute('open'); }
+    const collapse = () => {
+      const attrib = this.mapEl.querySelector('.maplibregl-ctrl-attrib');
+      if (attrib) { attrib.classList.remove('maplibregl-compact-show'); attrib.removeAttribute('open'); }
+    };
+    collapse();
+    map.once('load', collapse);
+    map.once('idle', collapse);
+    setTimeout(collapse, 2500);
     try { map.setProjection({ type: 'globe' }); } catch { /* oudere browser: platte kaart */ }
 
     map.addSource('sat', {
